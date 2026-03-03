@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurant POS System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --primary-brown: #5d4037;
+            --secondary-brown: #8d6e63;
+            --light-brown: #efebe9;
+            --nature-green: #2e7d32;
+            --light-green: #e8f5e9;
+        }
+
+        body {
+            background-color: #fcfaf8;
+        }
+
+        .table-card { transition: all 0.3s; position: relative; border-radius: 1rem; }
+        
+        .table-active { 
+            background-color: #d84315 !important; 
+            color: white; 
+            box-shadow: 0 10px 15px -3px rgba(216, 67, 21, 0.3);
+            border: 2px solid #bf360c;
+        }
+        
+        .table-available { 
+            background-color: var(--nature-green) !important; 
+            color: white; 
+            border: 2px solid #1b5e20;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .nav-brown {
+            background-color: var(--primary-brown);
+        }
+
+        .btn-brown {
+            background-color: var(--secondary-brown);
+            color: white;
+        }
+
+        .btn-brown:hover {
+            background-color: var(--primary-brown);
+        }
+
+        #notification-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .notif-toast {
+            animation: slideIn 0.3s ease-out;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            padding: 1rem 1.5rem;
+            border-left: 5px solid;
+            background: white;
+            min-width: 250px;
+        }
+
+        .notif-success { border-color: #22c55e; color: #166534; }
+        .notif-info { border-color: #3b82f6; color: #1e40af; }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .menu-card {
+            background: white;
+            border: 1px solid #eee;
+            border-radius: 12px;
+            overflow: hidden;
+            transition: transform 0.2s;
+        }
+
+        .menu-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--secondary-brown);
+        }
+
+        .menu-img {
+            width: 100%;
+            height: 130px;
+            object-fit: cover;
+            background-color: var(--light-brown);
+        }
+
+        .chef-tab-active {
+            border-bottom: 4px solid var(--primary-brown);
+            color: var(--primary-brown);
+            font-weight: bold;
+        }
+
+        @media print {
+            body * { visibility: hidden; }
+            #invoice-modal, #invoice-content, #invoice-content * { visibility: visible; }
+            #invoice-modal { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; border: none; }
+            .no-print { display: none !important; }
+        }
+
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .animate-spin-custom { animation: spin 1s linear infinite; }
+    </style>
+</head>
+<body class="font-sans text-stone-800">
+
+    <div id="notification-container"></div>
+
+    <nav class="nav-brown p-4 text-white flex justify-between items-center shadow-md sticky top-0 z-50">
+        <div class="flex items-center gap-2">
+            <div class="bg-white p-1 rounded-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-stone-800" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                </svg>
+            </div>
+            <h1 class="text-xl font-bold tracking-tight uppercase">Restaurant POS</h1>
+        </div>
+        <div class="hidden md:flex space-x-2">
+            <button onclick="showSection('tables')" class="hover:bg-stone-700 px-4 py-2 rounded-full transition text-sm font-medium">စားပွဲများ</button>
+            <button onclick="showSection('chef')" class="hover:bg-stone-700 px-4 py-2 rounded-full transition text-sm font-medium">စားဖိုမှူး</button>
+            <button onclick="showSection('reports')" class="hover:bg-stone-700 px-4 py-2 rounded-full transition text-sm font-medium">အစီရင်ခံစာ</button>
+        </div>
+    </nav>
+
+    <main class="p-4 md:p-8 max-w-7xl mx-auto">
+        <!-- Tables Section -->
+        <section id="tables-section">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                <div>
+                    <h2 class="text-3xl font-black text-stone-800">စားပွဲများ</h2>
+                    <p class="text-stone-500">စားပွဲတစ်ခုကို ရွေးချယ်ပါ</p>
+                </div>
+                <div class="flex gap-4 p-3 bg-white rounded-2xl shadow-sm border border-stone-100">
+                    <div class="flex items-center gap-2"><span class="w-4 h-4 bg-green-600 rounded-full"></span> <span class="text-sm font-bold">အားသည်</span></div>
+                    <div class="flex items-center gap-2"><span class="w-4 h-4 bg-orange-600 rounded-full"></span> <span class="text-sm font-bold">လူရှိသည်</span></div>
+                </div>
+            </div>
+            <div id="tables-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6"></div>
+        </section>
+
+        <!-- Menu Section -->
+        <section id="menu-section" class="hidden">
+            <div class="flex flex-col lg:flex-row gap-8">
+                <div class="flex-1">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 bg-white p-5 rounded-3xl shadow-sm border border-stone-100">
+                        <div>
+                            <h2 class="text-2xl font-bold text-stone-800">Table <span id="current-table-no" class="text-stone-500"></span></h2>
+                        </div>
+                        <button onclick="showSection('tables')" class="bg-stone-100 text-stone-600 px-6 py-2 rounded-full font-bold hover:bg-stone-200 transition">နောက်သို့</button>
+                    </div>
+                    <div id="menu-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-4"></div>
+                </div>
+
+                <div class="w-full lg:w-96">
+                    <div class="bg-white p-6 rounded-3xl shadow-xl border border-stone-100 sticky top-24">
+                        <h3 class="text-xl font-bold mb-6 text-stone-800">မှာယူထားသည်များ</h3>
+                        <div id="cart-items" class="space-y-3 mb-6 max-h-[40vh] overflow-y-auto pr-2"></div>
+                        <div class="bg-stone-50 p-4 rounded-2xl">
+                            <div class="flex justify-between items-center mb-6">
+                                <span class="text-stone-500 font-medium">စုစုပေါင်း</span>
+                                <span class="text-2xl font-black text-stone-900"><span id="cart-total">0</span> <small class="text-sm">Ks</small></span>
+                            </div>
+                            <button onclick="sendToChef()" id="send-btn" class="w-full btn-brown py-4 rounded-2xl font-bold shadow-lg transition-all active:scale-95">
+                                <span id="send-btn-text">မီးဖိုချောင်သို့ပို့မည်</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Chef Section -->
+        <section id="chef-section" class="hidden">
+            <div id="chef-orders-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+
+        <!-- Reports Section -->
+        <section id="reports-section" class="hidden">
+            <div class="bg-white p-12 rounded-3xl shadow-sm border border-stone-100 text-center">
+                <h2 class="text-2xl font-bold mb-2">အရောင်းအစီရင်ခံစာ</h2>
+                <p class="text-stone-400 italic">မကြာမီ ရနိုင်ပါမည်။</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Table Action Modal (Choice) -->
+    <div id="action-modal" class="hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 text-center">
+            <h2 class="text-2xl font-black mb-2">Table <span id="action-table-id"></span></h2>
+            <p class="text-stone-500 mb-8">ဘာလုပ်လိုပါသနည်း?</p>
+            <div class="grid grid-cols-1 gap-4">
+                <button onclick="goToMenu()" class="w-full btn-brown py-4 rounded-2xl font-bold shadow-lg flex items-center justify-center gap-3">
+                    🍽️ အော်ဒါအသစ်တင်မည်
+                </button>
+                <button id="checkout-btn-choice" onclick="directCheckout()" class="w-full bg-nature-green text-white py-4 rounded-2xl font-bold shadow-lg flex items-center justify-center gap-3">
+                    💰 ငွေရှင်းမည် (ဘောက်ချာပြရန်)
+                </button>
+                <button onclick="closeActionModal()" class="w-full bg-stone-100 text-stone-500 py-3 rounded-2xl font-bold">မလုပ်တော့ပါ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Invoice Modal -->
+    <div id="invoice-modal" class="hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-8 border border-stone-100">
+            <div id="invoice-content" class="text-center font-mono text-stone-800">
+                <div class="mb-4">
+                    <h2 class="text-2xl font-black tracking-tighter">RESTURANT NAME</h2>
+                    <p class="text-xs text-stone-400">ကျေးဇူးတင်ပါသည်!</p>
+                </div>
+                <div class="border-y border-stone-200 border-dashed py-3 mb-6 flex justify-between text-[10px] uppercase font-bold">
+                    <span>စားပွဲ: <span id="inv-table"></span></span>
+                    <span><span id="inv-date"></span></span>
+                </div>
+                <div id="inv-items" class="space-y-2 mb-6 text-sm text-left"></div>
+                <div class="border-t-2 border-stone-800 pt-4 mb-2 flex justify-between items-end">
+                    <span class="text-xs font-bold uppercase">စုစုပေါင်း</span>
+                    <span class="text-2xl font-black"><span id="inv-total"></span> Ks</span>
+                </div>
+            </div>
+            <div class="no-print mt-8 grid grid-cols-2 gap-3">
+                <button onclick="printInvoice()" class="bg-stone-800 text-white py-3 rounded-2xl font-bold shadow-lg">Print</button>
+                <button onclick="confirmCheckout()" class="bg-nature-green text-white py-3 rounded-2xl font-bold shadow-lg">ငွေရှင်းပြီးပြီ</button>
+                <button onclick="closeInvoice()" class="col-span-2 text-stone-400 text-sm font-bold mt-2">ပိတ်မည်</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let menuData = [
+            { id: 1, name: "ထမင်းကြော်", price: 2500, available: true, image_url: "https://images.unsplash.com/photo-1512058560566-42724af82d40?w=400" },
+            { id: 2, name: "ခေါက်ဆွဲကြော်", price: 3000, available: true, image_url: "https://images.unsplash.com/photo-1585032226651-759b368d7246?w=400" },
+            { id: 3, name: "လက်ဖက်ရည်", price: 1500, available: true, image_url: "https://images.unsplash.com/photo-1544787210-282aa3bc119b?w=400" },
+            { id: 4, name: "ကော်ဖီ", price: 2000, available: true, image_url: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=400" }
+        ];
+        
+        let currentTable = null;
+        let carts = {}; 
+        let chefOrders = []; 
+
+        window.onload = () => {
+            renderTables();
+            renderMenu();
+            setInterval(renderChefOrders, 3000); 
+        };
+
+        function showNotification(message, type = 'success') {
+            const container = document.getElementById('notification-container');
+            const toast = document.createElement('div');
+            toast.className = `notif-toast notif-${type}`;
+            toast.innerHTML = `<span class="font-bold">${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        function renderTables() {
+            const grid = document.getElementById('tables-grid');
+            grid.innerHTML = '';
+            for(let i=1; i<=16; i++) {
+                grid.innerHTML += `
+                    <div id="table-${i}" onclick="handleTableClick(${i})" class="table-card table-available p-8 cursor-pointer text-center flex flex-col items-center justify-center border-b-4">
+                        <span class="text-2xl font-black">T-${i}</span>
+                        <span id="table-status-text-${i}" class="text-[10px] uppercase tracking-widest font-bold mt-1 opacity-70">အားသည်</span>
+                    </div>
+                `;
+            }
+        }
+
+        function handleTableClick(num) {
+            currentTable = num;
+            document.getElementById('action-table-id').innerText = num;
+            
+            // စားပွဲမှာ အော်ဒါရှိမရှိစစ်ဆေးပြီး "ငွေရှင်းမည်" ခလုတ်ကို ဖွင့်/ပိတ်လုပ်ခြင်း
+            const hasOrder = carts[num] && carts[num].length > 0;
+            const checkoutBtn = document.getElementById('checkout-btn-choice');
+            if(hasOrder) {
+                checkoutBtn.style.display = 'flex';
+            } else {
+                checkoutBtn.style.display = 'none';
+            }
+            
+            document.getElementById('action-modal').classList.remove('hidden');
+        }
+
+        function closeActionModal() {
+            document.getElementById('action-modal').classList.add('hidden');
+        }
+
+        function goToMenu() {
+            closeActionModal();
+            document.getElementById('current-table-no').innerText = currentTable;
+            showSection('menu');
+            renderCart();
+        }
+
+        function directCheckout() {
+            closeActionModal();
+            openCheckoutModal();
+        }
+
+        function showSection(id) {
+            document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id + '-section').classList.remove('hidden');
+        }
+
+        function renderMenu() {
+            const grid = document.getElementById('menu-grid');
+            grid.innerHTML = menuData.map(item => `
+                <div class="menu-card cursor-pointer" onclick="addToCart(${item.id})">
+                    <img src="${item.image_url}" class="menu-img" onerror="this.src='https://via.placeholder.com/300'">
+                    <div class="p-3">
+                        <h4 class="font-bold text-sm truncate text-stone-700">${item.name}</h4>
+                        <p class="text-nature-green font-black text-xs">${item.price.toLocaleString()} Ks</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(id) {
+            const item = menuData.find(m => m.id === id);
+            if(!carts[currentTable]) carts[currentTable] = [];
+            const existing = carts[currentTable].find(i => i.id === id);
+            if(existing) { existing.qty++; } 
+            else { carts[currentTable].push({...item, qty: 1, status: 'ordered'}); }
+            updateTableVisuals(currentTable);
+            renderCart();
+        }
+
+        function renderCart() {
+            const list = document.getElementById('cart-items');
+            const items = carts[currentTable] || [];
+            let total = 0;
+            if(items.length === 0) {
+                list.innerHTML = '<div class="text-center py-10 text-stone-300 text-sm">အော်ဒါမရှိသေးပါ</div>';
+                document.getElementById('cart-total').innerText = '0';
+                return;
+            }
+            list.innerHTML = items.map((item) => {
+                total += item.price * item.qty;
+                return `<div class="p-3 border border-stone-100 flex justify-between bg-stone-50 rounded-2xl text-xs">
+                    <span class="font-bold">${item.name} x${item.qty}</span>
+                    <span class="font-black">${(item.price * item.qty).toLocaleString()}</span>
+                </div>`;
+            }).join('');
+            document.getElementById('cart-total').innerText = total.toLocaleString();
+        }
+
+        function sendToChef() {
+            const items = carts[currentTable];
+            if(!items || items.length === 0) return;
+            
+            items.forEach(item => {
+                chefOrders.push({ 
+                    id: Math.random(), table: currentTable, name: item.name, qty: item.qty, status: 'pending', time: new Date().toLocaleTimeString() 
+                });
+            });
+            showNotification("မီးဖိုချောင်သို့ ပို့ပြီးပါပြီ");
+            showSection('tables');
+        }
+
+        function updateTableVisuals(tableId) {
+            const card = document.getElementById(`table-${tableId}`);
+            const statusText = document.getElementById(`table-status-text-${tableId}`);
+            if(carts[tableId] && carts[tableId].length > 0) {
+                card.className = "table-card table-active p-8 cursor-pointer text-center flex flex-col items-center justify-center border-b-4";
+                statusText.innerText = "လူရှိသည်";
+            } else {
+                card.className = "table-card table-available p-8 cursor-pointer text-center flex flex-col items-center justify-center border-b-4";
+                statusText.innerText = "အားသည်";
+            }
+        }
+
+        function renderChefOrders() {
+            const container = document.getElementById('chef-orders-container');
+            const grouped = chefOrders.reduce((acc, o) => { (acc[o.table] = acc[o.table] || []).push(o); return acc; }, {});
+            if (Object.keys(grouped).length === 0) {
+                container.innerHTML = '<div class="col-span-full text-center py-20 text-stone-300 italic">အော်ဒါမရှိသေးပါ။</div>';
+                return;
+            }
+            container.innerHTML = Object.keys(grouped).map(t => `
+                <div class="bg-white rounded-3xl shadow-sm border p-5">
+                    <h3 class="font-black mb-4">TABLE ${t}</h3>
+                    <div class="space-y-3">
+                        ${grouped[t].map(o => `
+                            <div class="flex justify-between items-center text-sm border-b pb-2">
+                                <span>${o.name} x${o.qty}</span>
+                                <button onclick="markReady('${o.id}')" class="bg-nature-green text-white px-3 py-1 rounded-lg text-xs">ပြီးပြီ</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function markReady(id) {
+            chefOrders = chefOrders.filter(o => o.id != id);
+            showNotification("ဟင်းပွဲ အဆင်သင့်ဖြစ်ပါပြီ", "info");
+            renderChefOrders();
+        }
+
+        function openCheckoutModal() {
+            const items = carts[currentTable] || [];
+            document.getElementById('inv-table').innerText = currentTable;
+            document.getElementById('inv-date').innerText = new Date().toLocaleDateString();
+            const invItems = document.getElementById('inv-items');
+            let total = 0;
+            invItems.innerHTML = items.map(item => {
+                total += item.price * item.qty;
+                return `<div class="flex justify-between border-b border-stone-100 pb-1"><span>${item.name} x${item.qty}</span><span class="font-bold">${(item.price * item.qty).toLocaleString()}</span></div>`;
+            }).join('');
+            document.getElementById('inv-total').innerText = total.toLocaleString();
+            document.getElementById('invoice-modal').classList.remove('hidden');
+        }
+
+        function confirmCheckout() {
+            delete carts[currentTable];
+            chefOrders = chefOrders.filter(o => o.table != currentTable);
+            updateTableVisuals(currentTable);
+            closeInvoice();
+            showNotification("ငွေရှင်းခြင်း ပြီးမြောက်ပါပြီ");
+        }
+
+        function closeInvoice() { document.getElementById('invoice-modal').classList.add('hidden'); }
+        function printInvoice() { window.print(); }
+    </script>
+</body>
+</html>
